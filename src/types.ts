@@ -13,6 +13,8 @@ export type SubscriptionTier = 'free' | 'monthly' | 'pro';
 export type PaidPlanId = 'monthly' | 'pro';
 export type SubscriptionStatus = 'trial' | 'active' | 'expired';
 export type VideoFilterId = 'none' | 'warm' | 'cool' | 'noir' | 'vivid' | 'soft';
+export type Gender = 'unspecified' | 'man' | 'woman' | 'other';
+export type MatchPreference = 'any' | 'man' | 'woman';
 
 export interface SubscriptionState {
   tier: SubscriptionTier;
@@ -41,6 +43,8 @@ export interface UserPreferences {
   autoRequeue: boolean;
   exactMatchOnly: boolean; // Pro-only: skip forced global fallback
   videoFilter: VideoFilterId; // Pro-only custom local video filter
+  gender: Gender; // Self-identified gender for mutual preference matching
+  matchPreference: MatchPreference; // Paid subscriber feature (Monthly / Pro); free users connect randomly
 }
 
 export interface PartnerProfile {
@@ -49,6 +53,7 @@ export interface PartnerProfile {
   sessionId?: string;
   displayName: string;
   country: string;
+  gender?: Gender;
   interests: string[];
   sharedInterests: string[];
   mode: ChatMode;
@@ -108,7 +113,7 @@ export interface StatsPayload {
 }
 
 export interface QueueStatusPayload {
-  status: 'searching' | 'global_fallback' | 'exact_lock';
+  status: 'searching' | 'global_fallback' | 'exact_lock' | 'gender_lock';
   waitedMs: number;
   message: string;
 }

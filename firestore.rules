@@ -58,6 +58,20 @@ service cloud.firestore {
         && filter in ['none', 'warm', 'cool', 'noir', 'vivid', 'soft'];
     }
 
+    function isAllowedGender(gender) {
+      return gender is string
+        && gender.size() >= 3
+        && gender.size() <= 12
+        && gender in ['unspecified', 'man', 'woman', 'other'];
+    }
+
+    function isAllowedMatchPreference(pref) {
+      return pref is string
+        && pref.size() >= 3
+        && pref.size() <= 6
+        && pref in ['any', 'man', 'woman'];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid', 'displayName', 'country', 'interests',
@@ -77,6 +91,8 @@ service cloud.firestore {
         && data.autoRequeue is bool
         && (!('exactMatchOnly' in data) || data.exactMatchOnly is bool)
         && (!('videoFilter' in data) || isAllowedVideoFilter(data.videoFilter))
+        && (!('gender' in data) || isAllowedGender(data.gender))
+        && (!('matchPreference' in data) || isAllowedMatchPreference(data.matchPreference))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -86,6 +102,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
         'uid', 'displayName', 'country', 'interests',
         'safeMode', 'autoRequeue', 'exactMatchOnly', 'videoFilter',
+        'gender', 'matchPreference',
         'createdAt', 'updatedAt'
       ]);
     }
@@ -171,7 +188,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'country', 'interests', 'safeMode',
-          'autoRequeue', 'exactMatchOnly', 'videoFilter', 'updatedAt'
+          'autoRequeue', 'exactMatchOnly', 'videoFilter',
+          'gender', 'matchPreference', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);

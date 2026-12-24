@@ -15,6 +15,8 @@ import {
 import type {
   BlockedUserRecord,
   FavoritePartnerRecord,
+  Gender,
+  MatchPreference,
   ReportReason,
   UserPreferences,
   VideoFilterId,
@@ -42,6 +44,8 @@ export interface StoredUserProfile {
   autoRequeue: boolean;
   exactMatchOnly: boolean;
   videoFilter: VideoFilterId;
+  gender: Gender;
+  matchPreference: MatchPreference;
 }
 
 export async function loadUserProfile(uid: string): Promise<StoredUserProfile | null> {
@@ -59,6 +63,8 @@ export async function loadUserProfile(uid: string): Promise<StoredUserProfile | 
       autoRequeue: typeof data.autoRequeue === 'boolean' ? data.autoRequeue : false,
       exactMatchOnly: typeof data.exactMatchOnly === 'boolean' ? data.exactMatchOnly : false,
       videoFilter: typeof data.videoFilter === 'string' ? data.videoFilter : 'none',
+      gender: typeof data.gender === 'string' ? data.gender : 'unspecified',
+      matchPreference: typeof data.matchPreference === 'string' ? data.matchPreference : 'any',
     });
     return { uid, ...clean };
   } catch (error) {
@@ -86,6 +92,8 @@ export async function ensureUserProfile(
       autoRequeue: clean.autoRequeue,
       exactMatchOnly: clean.exactMatchOnly,
       videoFilter: clean.videoFilter,
+      gender: clean.gender,
+      matchPreference: clean.matchPreference,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -114,6 +122,8 @@ export async function saveUserProfile(
         autoRequeue: clean.autoRequeue,
         exactMatchOnly: clean.exactMatchOnly,
         videoFilter: clean.videoFilter,
+        gender: clean.gender,
+        matchPreference: clean.matchPreference,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -133,6 +143,8 @@ export async function saveUserProfile(
     existing.autoRequeue === clean.autoRequeue &&
     existing.exactMatchOnly === clean.exactMatchOnly &&
     existing.videoFilter === clean.videoFilter &&
+    existing.gender === clean.gender &&
+    existing.matchPreference === clean.matchPreference &&
     sameInterests
   ) {
     return existing;
@@ -147,6 +159,8 @@ export async function saveUserProfile(
       autoRequeue: clean.autoRequeue,
       exactMatchOnly: clean.exactMatchOnly,
       videoFilter: clean.videoFilter,
+      gender: clean.gender,
+      matchPreference: clean.matchPreference,
       updatedAt: serverTimestamp(),
     });
     return { uid, ...clean };

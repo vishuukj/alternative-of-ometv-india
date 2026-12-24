@@ -1,4 +1,11 @@
-import type { CountryOption, PaidPlanId, ReportReason, VideoFilterId } from './types';
+import type {
+  CountryOption,
+  Gender,
+  MatchPreference,
+  PaidPlanId,
+  ReportReason,
+  VideoFilterId,
+} from './types';
 
 export const COUNTRIES: CountryOption[] = [
   { code: 'GLOBAL', name: 'Global / Any Country', flag: '🌍' },
@@ -76,6 +83,36 @@ export function getVideoFilterCss(id: VideoFilterId): string {
   return VIDEO_FILTERS.find((f) => f.id === id)?.cssFilter ?? 'none';
 }
 
+export const GENDER_OPTIONS: Array<{ value: Gender; label: string }> = [
+  { value: 'unspecified', label: 'Prefer not to say' },
+  { value: 'man', label: 'Man' },
+  { value: 'woman', label: 'Woman' },
+  { value: 'other', label: 'Other' },
+];
+
+export const MATCH_PREFERENCE_OPTIONS: Array<{
+  value: MatchPreference;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: 'any', label: 'Anyone (Random)', shortLabel: 'Anyone' },
+  { value: 'woman', label: 'Women', shortLabel: 'Women' },
+  { value: 'man', label: 'Men', shortLabel: 'Men' },
+];
+
+export function getGenderLabel(gender?: Gender): string | null {
+  switch (gender) {
+    case 'man':
+      return 'Man';
+    case 'woman':
+      return 'Woman';
+    case 'other':
+      return 'Other';
+    default:
+      return null;
+  }
+}
+
 export interface PlanDefinition {
   id: PaidPlanId;
   name: string;
@@ -96,6 +133,7 @@ export const SUBSCRIPTION_PLANS: Record<PaidPlanId, PlanDefinition> = {
     tagline: 'Everything you need for unlimited global conversations.',
     features: [
       'Unlimited global video & text chat',
+      'Gender preference matching (Man ↔ Woman)',
       'No 10-minute session time limits',
       'Standard country & interest matching',
       'Completely ad-free experience',
@@ -147,6 +185,7 @@ export function formatTrialCountdown(seconds: number): string {
 export interface DemoPersona {
   displayName: string;
   country: string;
+  gender: Gender;
   interests: string[];
   isPro?: boolean;
   greeting: string;
@@ -157,6 +196,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   {
     displayName: 'Maya',
     country: 'JP',
+    gender: 'woman',
     interests: ['Music', 'Travel', 'Photography', 'Coding'],
     isPro: true,
     greeting: 'Hey! Nice to meet you — I am running in Solo Test Mode since no second browser tab is in the queue yet.',
@@ -171,6 +211,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   {
     displayName: 'Lucas',
     country: 'DE',
+    gender: 'man',
     interests: ['Coding', 'Gaming', 'Movies', 'Tech'],
     isPro: false,
     greeting: 'Yo! Solo Test Mode active — say hi or test out the emoji reactions and Safe Mode blur controls.',
@@ -184,6 +225,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   {
     displayName: 'Sofia',
     country: 'BR',
+    gender: 'woman',
     interests: ['Art & Design', 'Music', 'Cooking', 'Languages'],
     isPro: true,
     greeting: 'Oi! Welcome to VibeGlobe Solo Test Mode. Everything in the chat interface is live to explore.',

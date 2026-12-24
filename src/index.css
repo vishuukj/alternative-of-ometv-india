@@ -26,6 +26,22 @@
     font-family: var(--font-display);
     text-wrap: balance;
   }
+
+  input,
+  select,
+  textarea {
+    color-scheme: dark;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-text-fill-color: #F3F4F6;
+    -webkit-box-shadow: 0 0 0 1000px #0B0F19 inset;
+    caret-color: #F3F4F6;
+    transition: background-color 9999s ease-in-out 0s;
+  }
 }
 
 .tabular-nums {

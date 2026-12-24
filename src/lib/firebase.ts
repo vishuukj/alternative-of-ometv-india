@@ -2,8 +2,8 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { COUNTRIES, INTEREST_TAGS, VIDEO_FILTERS } from '../constants';
-import type { ReportReason, VideoFilterId } from '../types';
+import { COUNTRIES, GENDER_OPTIONS, INTEREST_TAGS, MATCH_PREFERENCE_OPTIONS, VIDEO_FILTERS } from '../constants';
+import type { Gender, MatchPreference, ReportReason, VideoFilterId } from '../types';
 
 const app = initializeApp(firebaseConfig);
 
@@ -81,6 +81,8 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const ALLOWED_COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 const ALLOWED_INTEREST_SET = new Set(INTEREST_TAGS);
 const ALLOWED_VIDEO_FILTERS = new Set<VideoFilterId>(VIDEO_FILTERS.map((f) => f.id));
+const ALLOWED_GENDERS = new Set<Gender>(GENDER_OPTIONS.map((g) => g.value));
+const ALLOWED_MATCH_PREFS = new Set<MatchPreference>(MATCH_PREFERENCE_OPTIONS.map((m) => m.value));
 const ALLOWED_REASONS = new Set<ReportReason>(['inappropriate', 'spam', 'abuse', 'other']);
 
 export function isSafeFirestoreId(value: string): boolean {
@@ -100,6 +102,8 @@ export function sanitizeProfileFields(input: {
   autoRequeue?: boolean;
   exactMatchOnly?: boolean;
   videoFilter?: string;
+  gender?: string;
+  matchPreference?: string;
 }) {
   const displayName = (input.displayName ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, '')
@@ -120,8 +124,26 @@ export function sanitizeProfileFields(input: {
     input.videoFilter && ALLOWED_VIDEO_FILTERS.has(input.videoFilter as VideoFilterId)
       ? (input.videoFilter as VideoFilterId)
       : 'none';
+  const gender: Gender =
+    input.gender && ALLOWED_GENDERS.has(input.gender as Gender)
+      ? (input.gender as Gender)
+      : 'unspecified';
+  const matchPreference: MatchPreference =
+    input.matchPreference && ALLOWED_MATCH_PREFS.has(input.matchPreference as MatchPreference)
+      ? (input.matchPreference as MatchPreference)
+      : 'any';
 
-  return { displayName, country, interests, safeMode, autoRequeue, exactMatchOnly, videoFilter };
+  return {
+    displayName,
+    country,
+    interests,
+    safeMode,
+    autoRequeue,
+    exactMatchOnly,
+    videoFilter,
+    gender,
+    matchPreference,
+  };
 }
 
 export function sanitizeInterestsOnly(interests: string[]): string[] {

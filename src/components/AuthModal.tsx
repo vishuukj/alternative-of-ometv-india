@@ -5,8 +5,12 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import { Mail, Lock, UserRound, X, Loader2 } from 'lucide-react';
+import { Mail, Lock, UserRound, X, Loader2, ExternalLink, Copy, Check } from 'lucide-react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { auth, googleProvider } from '../lib/firebase';
+
+const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
+const FIREBASE_AUTH_DOMAINS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
 
 interface AuthModalProps {
   open: boolean;
@@ -38,6 +42,8 @@ function getFriendlyAuthError(err: unknown): string {
       return 'Please enter a valid email address.';
     case 'auth/operation-not-allowed':
       return 'This sign-in method is not enabled in the Firebase Console yet. Enable it under Authentication → Sign-in method, or use Google / Guest.';
+    case 'auth/unauthorized-domain':
+      return 'This app domain is not authorized for Google Sign-In in Firebase yet. Add the domain below under Authentication → Settings → Authorized domains.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment and try again.';
     default:
@@ -56,18 +62,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [loadingAction, setLoadingAction] = useState<'google' | 'email' | 'guest' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorHelp, setErrorHelp] = useState<'provider' | 'domain' | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
 
   if (!open) return null;
 
+  const currentHostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  const copyHostname = async () => {
+    if (!currentHostname || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(currentHostname);
+      setCopiedDomain(true);
+      setTimeout(() => setCopiedDomain(false), 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
+  const applyAuthError = (err: unknown) => {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+    if (code === 'auth/operation-not-allowed') {
+      setErrorHelp('provider');
+    } else if (code === 'auth/unauthorized-domain') {
+      setErrorHelp('domain');
+    } else {
+      setErrorHelp(null);
+    }
+    setError(getFriendlyAuthError(err));
+  };
+
   const handleGoogle = async () => {
     setError(null);
+    setErrorHelp(null);
     setLoadingAction('google');
     try {
       await signInWithPopup(auth, googleProvider);
       onAuthenticated('Signed in with Google');
       onClose();
     } catch (err) {
-      setError(getFriendlyAuthError(err));
+      applyAuthError(err);
     } finally {
       setLoadingAction(null);
     }
@@ -76,6 +113,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setErrorHelp(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -95,7 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setPassword('');
       onClose();
     } catch (err) {
-      setError(getFriendlyAuthError(err));
+      applyAuthError(err);
     } finally {
       setLoadingAction(null);
     }
@@ -231,9 +269,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </label>
 
           {error && (
-            <p className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs leading-relaxed text-rose-300">
-              {error}
-            </p>
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-xs leading-relaxed text-rose-300">
+              <p>{error}</p>
+              {errorHelp === 'provider' && (
+                <a
+                  href={FIREBASE_AUTH_PROVIDERS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 font-semibold text-indigo-300 underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-200"
+                >
+                  Open Firebase Sign-in Method Settings
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+              {errorHelp === 'domain' && (
+                <div className="mt-2.5 space-y-2">
+                  {currentHostname && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-400/25 bg-[#0B0F19]/80 px-2.5 py-1.5">
+                      <code className="truncate font-mono text-[11px] text-slate-200">
+                        {currentHostname}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void copyHostname()}
+                        className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-indigo-500/20 hover:text-indigo-200"
+                      >
+                        {copiedDomain ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  <a
+                    href={FIREBASE_AUTH_DOMAINS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-indigo-300 underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-200"
+                  >
+                    Open Firebase Authorized Domains Settings
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
           )}
 
           <button
@@ -255,6 +341,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => {
                   setMode('signup');
                   setError(null);
+                  setErrorHelp(null);
                 }}
                 className="font-medium text-indigo-400 hover:text-indigo-300"
               >
@@ -269,6 +356,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => {
                   setMode('signin');
                   setError(null);
+                  setErrorHelp(null);
                 }}
                 className="font-medium text-indigo-400 hover:text-indigo-300"
               >

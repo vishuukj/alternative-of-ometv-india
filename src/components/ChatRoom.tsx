@@ -24,6 +24,7 @@ import {
 import {
   formatTrialCountdown,
   getCountryByCode,
+  getGenderLabel,
   getVideoFilterCss,
   QUICK_REACTIONS,
   VIDEO_FILTERS,
@@ -33,6 +34,7 @@ import type {
   ChatMode,
   ConnectionState,
   FloatingReaction,
+  MatchPreference,
   PartnerDisconnectedPayload,
   PartnerProfile,
   SubscriptionState,
@@ -46,6 +48,7 @@ interface ChatRoomProps {
   onlineCount: number;
   selectedCountry: string;
   selectedInterests: string[];
+  matchPreference: MatchPreference;
   partner: PartnerProfile | null;
   messages: ChatMessage[];
   partnerTyping: boolean;
@@ -54,6 +57,7 @@ interface ChatRoomProps {
   searchSeconds: number;
   globalFallbackActive: boolean;
   exactLockActive: boolean;
+  genderLockActive: boolean;
   soloTestOfferVisible: boolean;
   isDemoMode: boolean;
   safeMode: boolean;
@@ -69,6 +73,7 @@ interface ChatRoomProps {
   isPartnerFavorited: boolean;
   onChangeVideoFilter: (filter: VideoFilterId) => void;
   onToggleFavoritePartner: () => void;
+  onSwitchToRandom: () => void;
   onOpenPricing: () => void;
   onToggleSafeMode: () => void;
   onToggleVideoRevealed: () => void;
@@ -101,6 +106,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
   onlineCount,
   selectedCountry,
   selectedInterests,
+  matchPreference,
   partner,
   messages,
   partnerTyping,
@@ -109,6 +115,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
   searchSeconds,
   globalFallbackActive,
   exactLockActive,
+  genderLockActive,
   soloTestOfferVisible,
   isDemoMode,
   safeMode,
@@ -124,6 +131,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
   isPartnerFavorited,
   onChangeVideoFilter,
   onToggleFavoritePartner,
+  onSwitchToRandom,
   onOpenPricing,
   onToggleSafeMode,
   onToggleVideoRevealed,
@@ -154,8 +162,11 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
 
   const isVideoMode = activeMode === 'video';
   const isPro = subscription.isSubscribed && subscription.tier === 'pro';
+  const isPaidSubscriber = subscription.isSubscribed;
   const partnerCountry = getCountryByCode(partner?.country ?? 'GLOBAL');
+  const partnerGenderLabel = getGenderLabel(partner?.gender);
   const userCountry = getCountryByCode(selectedCountry);
+  const activeGenderPref = isPaidSubscriber && matchPreference !== 'any' ? matchPreference : null;
   const showBlurOverlay =
     isVideoMode &&
     connectionState === 'connected' &&
@@ -406,6 +417,14 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
                   ·
                 </span>
                 <span className="text-slate-400">{partnerCountry.name}</span>
+                {partnerGenderLabel && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">
+                      ·
+                    </span>
+                    <span className="text-indigo-300">{partnerGenderLabel}</span>
+                  </>
+                )}
                 {partner.sharedInterests.length > 0 && (
                   <>
                     <span aria-hidden="true" className="text-slate-600">
@@ -563,18 +582,30 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
                         )}
                       </div>
                       <h2 className="text-lg font-semibold text-white">
-                        {isPro ? 'Priority queue matching' : 'Finding your next match'}
+                        {isPro
+                          ? 'Priority queue matching'
+                          : activeGenderPref
+                          ? `Matching with ${activeGenderPref === 'woman' ? 'Women' : 'Men'}`
+                          : 'Finding your next match'}
                       </h2>
                       <p className="mt-1.5 max-w-xs text-sm text-slate-400">
                         {exactLockActive
                           ? `Pro exact lock active — waiting strictly for ${userCountry.name}${
+                              activeGenderPref ? ` · ${activeGenderPref === 'woman' ? 'Women' : 'Men'}` : ''
+                            }${
                               selectedInterests.length > 0
                                 ? ` · ${selectedInterests.slice(0, 3).join(', ')}`
                                 : ''
                             }`
+                          : genderLockActive && activeGenderPref
+                          ? `Subscriber preference active — waiting strictly for a compatible ${
+                              activeGenderPref === 'woman' ? 'woman' : 'man'
+                            } match.`
                           : globalFallbackActive
                           ? 'No exact match found yet — searching anyone available worldwide.'
                           : `Looking in ${userCountry.name}${
+                              activeGenderPref ? ` · ${activeGenderPref === 'woman' ? 'Women' : 'Men'}` : ''
+                            }${
                               selectedInterests.length > 0
                                 ? ` · ${selectedInterests.slice(0, 3).join(', ')}`
                                 : ''
@@ -582,10 +613,19 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
                       </p>
                       <div className="mt-4 font-mono text-xs text-slate-500 tabular-nums">
                         Elapsed: {searchSeconds}s
-                        {!exactLockActive && !globalFallbackActive && searchSeconds < 5
+                        {!exactLockActive && !genderLockActive && !globalFallbackActive && searchSeconds < 5
                           ? ` · Expanding globally in ${5 - searchSeconds}s`
                           : ''}
                       </div>
+                      {activeGenderPref && searchSeconds >= 5 && (
+                        <button
+                          type="button"
+                          onClick={onSwitchToRandom}
+                          className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] px-3.5 py-1.5 text-xs font-medium text-indigo-300 transition-colors hover:border-indigo-500/50 hover:text-indigo-200"
+                        >
+                          Switch to Random (Anyone)
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -692,6 +732,7 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
                               )}
                               <span className="text-xs font-normal text-slate-300">
                                 {partnerCountry.name}
+                                {partnerGenderLabel ? ` · ${partnerGenderLabel}` : ''}
                               </span>
                             </div>
                             {partner.sharedInterests.length > 0 && (
@@ -844,18 +885,39 @@ export const ChatRoom: React.FC<ChatRoomProps> = ({
                   <MessageSquare className="h-7 w-7 text-indigo-400" />
                 </div>
                 <h2 className="text-lg font-semibold text-white">
-                  {isPro ? 'Priority queue matching...' : 'Searching for a text partner...'}
+                  {isPro
+                    ? 'Priority queue matching...'
+                    : activeGenderPref
+                    ? `Matching with ${activeGenderPref === 'woman' ? 'Women' : 'Men'}...`
+                    : 'Searching for a text partner...'}
                 </h2>
                 <p className="mt-1.5 text-sm text-slate-400">
                   {exactLockActive
-                    ? `Pro exact lock active · ${userCountry.name}`
+                    ? `Pro exact lock active · ${userCountry.name}${
+                        activeGenderPref ? ` · ${activeGenderPref === 'woman' ? 'Women' : 'Men'}` : ''
+                      }`
+                    : genderLockActive && activeGenderPref
+                    ? `Subscriber preference active · Waiting for a ${
+                        activeGenderPref === 'woman' ? 'woman' : 'man'
+                      } match.`
                     : globalFallbackActive
                     ? 'Expanding search globally to pair you quickly.'
-                    : `Matching preferences · ${userCountry.name}`}
+                    : `Matching preferences · ${userCountry.name}${
+                        activeGenderPref ? ` · ${activeGenderPref === 'woman' ? 'Women' : 'Men'}` : ''
+                      }`}
                 </p>
                 <div className="mt-3 font-mono text-xs text-slate-500 tabular-nums">
                   {searchSeconds}s elapsed
                 </div>
+                {activeGenderPref && searchSeconds >= 5 && (
+                  <button
+                    type="button"
+                    onClick={onSwitchToRandom}
+                    className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] px-3.5 py-1.5 text-xs font-medium text-indigo-300 transition-colors hover:border-indigo-500/50 hover:text-indigo-200"
+                  >
+                    Switch to Random (Anyone)
+                  </button>
+                )}
               </div>
             )}
 

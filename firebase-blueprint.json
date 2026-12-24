@@ -49,6 +49,16 @@
           "enum": ["none", "warm", "cool", "noir", "vivid", "soft"],
           "description": "Custom local video filter preference."
         },
+        "gender": {
+          "type": "string",
+          "enum": ["unspecified", "man", "woman", "other"],
+          "description": "Self-identified gender used for subscriber mutual matching."
+        },
+        "matchPreference": {
+          "type": "string",
+          "enum": ["any", "man", "woman"],
+          "description": "Preferred partner gender (enforced strictly for paid subscribers on the server; free users match randomly)."
+        },
         "isSubscribed": {
           "type": "boolean",
           "description": "Server-managed subscription flag. Read-only for clients."

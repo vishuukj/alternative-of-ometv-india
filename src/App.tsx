@@ -72,6 +72,14 @@ function loadInitialPreferences(): UserPreferences {
         autoRequeue: typeof parsed.autoRequeue === 'boolean' ? parsed.autoRequeue : false,
         exactMatchOnly: typeof parsed.exactMatchOnly === 'boolean' ? parsed.exactMatchOnly : false,
         videoFilter: typeof parsed.videoFilter === 'string' ? parsed.videoFilter : 'none',
+        gender:
+          parsed.gender === 'man' || parsed.gender === 'woman' || parsed.gender === 'other'
+            ? parsed.gender
+            : 'unspecified',
+        matchPreference:
+          parsed.matchPreference === 'man' || parsed.matchPreference === 'woman'
+            ? parsed.matchPreference
+            : 'any',
       };
     }
   } catch {
@@ -86,6 +94,8 @@ function loadInitialPreferences(): UserPreferences {
     autoRequeue: false,
     exactMatchOnly: false,
     videoFilter: 'none',
+    gender: 'unspecified',
+    matchPreference: 'any',
   };
 }
 
@@ -209,6 +219,8 @@ export default function App() {
               autoRequeue: profile.autoRequeue,
               exactMatchOnly: profile.exactMatchOnly,
               videoFilter: profile.videoFilter,
+              gender: profile.gender,
+              matchPreference: profile.matchPreference,
             };
             persistPreferencesLocal(merged);
             return merged;
@@ -472,6 +484,7 @@ export default function App() {
           onlineCount={vg.onlineCount}
           selectedCountry={preferences.country}
           selectedInterests={preferences.interests}
+          matchPreference={preferences.matchPreference}
           partner={vg.partner}
           messages={vg.messages}
           partnerTyping={vg.partnerTyping}
@@ -480,6 +493,7 @@ export default function App() {
           searchSeconds={vg.searchSeconds}
           globalFallbackActive={vg.globalFallbackActive}
           exactLockActive={vg.exactLockActive}
+          genderLockActive={vg.genderLockActive}
           soloTestOfferVisible={vg.soloTestOfferVisible}
           isDemoMode={vg.isDemoMode}
           safeMode={preferences.safeMode}
@@ -495,6 +509,11 @@ export default function App() {
           isPartnerFavorited={isPartnerFavorited}
           onChangeVideoFilter={(videoFilter) => updatePreferences({ videoFilter })}
           onToggleFavoritePartner={() => void handleToggleFavoriteCurrentPartner()}
+          onSwitchToRandom={() => {
+            updatePreferences({ matchPreference: 'any' });
+            showToast('Switched to random matching (Anyone).', 'info');
+            window.setTimeout(() => vg.nextMatch(), 50);
+          }}
           onOpenPricing={() => setPricingModalOpen(true)}
           onToggleSafeMode={() => {
             const next = !preferences.safeMode;

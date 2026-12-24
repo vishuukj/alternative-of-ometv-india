@@ -17,7 +17,7 @@ import {
   verifyIdTokenSafe,
   verifyRequestUser,
 } from './serverBilling';
-import type { ChatMode, ReportReason, SubscriptionTier } from './src/types';
+import type { ChatMode, Gender, MatchPreference, ReportReason, SubscriptionTier } from './src/types';
 
 dotenv.config();
 
@@ -37,6 +37,9 @@ const ALLOWED_COUNTRIES = new Set<string>([
   'AU', 'MX', 'ES', 'IT', 'NL', 'SE', 'SG', 'PH', 'NG', 'AR',
 ]);
 
+const ALLOWED_GENDERS = new Set<Gender>(['unspecified', 'man', 'woman', 'other']);
+const ALLOWED_MATCH_PREFS = new Set<MatchPreference>(['any', 'man', 'woman']);
+
 interface QueueEntry {
   socketId: string;
   sessionId: string;
@@ -44,6 +47,8 @@ interface QueueEntry {
   billingKey: string;
   tier: SubscriptionTier;
   exactMatchOnly: boolean; // Strictly enforced only when tier === 'pro'
+  gender: Gender;
+  matchPreference: MatchPreference; // Strictly enforced only when tier === 'monthly' || tier === 'pro'
   blockedUserIds: Set<string>;
   displayName: string;
   country: string;
@@ -113,6 +118,18 @@ function sanitizeCountry(raw: unknown): string {
   if (typeof raw !== 'string') return 'GLOBAL';
   const upper = raw.trim().toUpperCase();
   return ALLOWED_COUNTRIES.has(upper) ? upper : 'GLOBAL';
+}
+
+function sanitizeGender(raw: unknown): Gender {
+  if (typeof raw !== 'string') return 'unspecified';
+  const lower = raw.trim().toLowerCase() as Gender;
+  return ALLOWED_GENDERS.has(lower) ? lower : 'unspecified';
+}
+
+function sanitizeMatchPreference(raw: unknown): MatchPreference {
+  if (typeof raw !== 'string') return 'any';
+  const lower = raw.trim().toLowerCase() as MatchPreference;
+  return ALLOWED_MATCH_PREFS.has(lower) ? lower : 'any';
 }
 
 function sanitizeInterests(raw: unknown): string[] {
@@ -303,6 +320,7 @@ async function startServer() {
         if (queued) {
           queued.tier = state.tier;
           if (state.tier !== 'pro') queued.exactMatchOnly = false;
+          if (state.tier === 'free') queued.matchPreference = 'any';
         }
       }
     }
@@ -398,6 +416,7 @@ async function startServer() {
         sessionId: b.sessionId,
         displayName: b.displayName,
         country: b.country,
+        gender: b.gender,
         interests: b.interests,
         sharedInterests,
         mode: b.mode,
@@ -414,6 +433,7 @@ async function startServer() {
         sessionId: a.sessionId,
         displayName: a.displayName,
         country: a.country,
+        gender: a.gender,
         interests: a.interests,
         sharedInterests,
         mode: a.mode,
@@ -435,9 +455,21 @@ async function startServer() {
     return true;
   }
 
+  function isGenderCompatible(a: QueueEntry, b: QueueEntry): boolean {
+    const aPref = a.tier !== 'free' ? a.matchPreference : 'any';
+    const bPref = b.tier !== 'free' ? b.matchPreference : 'any';
+
+    if (aPref !== 'any' && b.gender !== aPref) return false;
+    if (bPref !== 'any' && a.gender !== bPref) return false;
+    return true;
+  }
+
   function computeMatchScore(a: QueueEntry, b: QueueEntry, allowGlobalFallback: boolean): number {
     if (a.mode !== b.mode) return -1;
     if (isBlockedPair(a, b)) return -1;
+
+    // Enforce subscriber-only mutual gender preference matching (Monthly & Pro)
+    if (!isGenderCompatible(a, b)) return -1;
 
     // Enforce Pro-only Exact Country & Multi-Interest lock on server
     if (a.tier === 'pro' && a.exactMatchOnly && !satisfiesExactLock(a, b)) {
@@ -598,6 +630,19 @@ async function startServer() {
         continue;
       }
 
+      if (entry.tier !== 'free' && entry.matchPreference !== 'any') {
+        if (!entry.fallbackNotified && waitedMs >= GLOBAL_FALLBACK_MS) {
+          entry.fallbackNotified = true;
+          io.to(entry.socketId).emit('queue:status', {
+            status: 'gender_lock',
+            waitedMs,
+            message: `Waiting for a compatible ${entry.matchPreference === 'woman' ? 'woman' : 'man'} match.`,
+          });
+        }
+        tryMatchSocket(entry.socketId, true);
+        continue;
+      }
+
       if (waitedMs >= GLOBAL_FALLBACK_MS) {
         if (!entry.fallbackNotified) {
           entry.fallbackNotified = true;
@@ -649,6 +694,7 @@ async function startServer() {
         queued.userId = verifiedUidBySocket.get(socket.id);
         queued.tier = nextSub.tier;
         if (nextSub.tier !== 'pro') queued.exactMatchOnly = false;
+        if (nextSub.tier === 'free') queued.matchPreference = 'any';
       }
     });
 
@@ -689,6 +735,12 @@ async function startServer() {
       const requestedExactLock = Boolean(data.exactMatchOnly);
       const exactMatchOnly = sub.tier === 'pro' && requestedExactLock;
 
+      // Strictly enforce subscriber-only gender preference (Monthly & Pro); free users connect randomly
+      const isPaidSubscriber = sub.tier === 'monthly' || sub.tier === 'pro';
+      const gender = sanitizeGender(data.gender);
+      const requestedMatchPreference = sanitizeMatchPreference(data.matchPreference);
+      const matchPreference: MatchPreference = isPaidSubscriber ? requestedMatchPreference : 'any';
+
       const entry: QueueEntry = {
         socketId: socket.id,
         sessionId: sessionBySocket.get(socket.id) ?? socket.id,
@@ -696,6 +748,8 @@ async function startServer() {
         billingKey,
         tier: sub.tier,
         exactMatchOnly,
+        gender,
+        matchPreference,
         blockedUserIds: blocks,
         displayName: sanitizeDisplayName(data.displayName),
         country: sanitizeCountry(data.country),
@@ -708,10 +762,16 @@ async function startServer() {
       queue.set(socket.id, entry);
       socket.emit('subscription:update', sub);
       socket.emit('queue:status', {
-        status: exactMatchOnly ? 'exact_lock' : 'searching',
+        status: exactMatchOnly
+          ? 'exact_lock'
+          : matchPreference !== 'any'
+          ? 'gender_lock'
+          : 'searching',
         waitedMs: 0,
         message: exactMatchOnly
           ? 'Pro exact match lock enabled — matching your chosen filters.'
+          : matchPreference !== 'any'
+          ? `Subscriber preference active — matching with ${matchPreference === 'woman' ? 'Women' : 'Men'}.`
           : defaultStatusMessage,
       });
 

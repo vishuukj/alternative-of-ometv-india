@@ -102,6 +102,7 @@ export function useVibeGlobe({
   const [searchSeconds, setSearchSeconds] = useState(0);
   const [globalFallbackActive, setGlobalFallbackActive] = useState(false);
   const [exactLockActive, setExactLockActive] = useState(false);
+  const [genderLockActive, setGenderLockActive] = useState(false);
   const [soloTestOfferVisible, setSoloTestOfferVisible] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [videoRevealed, setVideoRevealed] = useState(!preferences.safeMode);
@@ -253,6 +254,7 @@ export function useVibeGlobe({
     setSearchSeconds(0);
     setGlobalFallbackActive(false);
     setExactLockActive(false);
+    setGenderLockActive(false);
     setSoloTestOfferVisible(false);
 
     const startedAt = Date.now();
@@ -377,7 +379,13 @@ export function useVibeGlobe({
       teardownPeerConnection();
       socketRef.current?.emit('queue:leave');
 
-      const persona = DEMO_PERSONAS[demoIndexRef.current % DEMO_PERSONAS.length];
+      const desiredGender = serverSubscription.isSubscribed ? prefsRef.current.matchPreference : 'any';
+      const personaPool =
+        desiredGender !== 'any'
+          ? DEMO_PERSONAS.filter((p) => p.gender === desiredGender)
+          : DEMO_PERSONAS;
+      const pool = personaPool.length > 0 ? personaPool : DEMO_PERSONAS;
+      const persona = pool[demoIndexRef.current % pool.length];
       demoIndexRef.current += 1;
       demoReplyCursorRef.current = 0;
 
@@ -399,11 +407,13 @@ export function useVibeGlobe({
       setSoloTestOfferVisible(false);
       setGlobalFallbackActive(false);
       setExactLockActive(false);
+      setGenderLockActive(false);
       setVideoRevealed(!prefsRef.current.safeMode);
       setPartner({
         socketId: `demo_${persona.displayName.toLowerCase()}`,
         displayName: persona.displayName,
         country: persona.country,
+        gender: persona.gender,
         interests: persona.interests,
         sharedInterests,
         mode,
@@ -490,8 +500,12 @@ export function useVibeGlobe({
       if (status.status === 'global_fallback') {
         setGlobalFallbackActive(true);
         setExactLockActive(false);
+        setGenderLockActive(false);
       } else if (status.status === 'exact_lock') {
         setExactLockActive(true);
+        setGlobalFallbackActive(false);
+      } else if (status.status === 'gender_lock') {
+        setGenderLockActive(true);
         setGlobalFallbackActive(false);
       }
     });
@@ -631,6 +645,8 @@ export function useVibeGlobe({
               country: prefsRef.current.country,
               interests: prefsRef.current.interests,
               exactMatchOnly: prefsRef.current.exactMatchOnly,
+              gender: prefsRef.current.gender,
+              matchPreference: prefsRef.current.matchPreference,
               mode: activeModeRef.current,
             });
           }
@@ -709,6 +725,8 @@ export function useVibeGlobe({
         country: prefsRef.current.country,
         interests: prefsRef.current.interests,
         exactMatchOnly: prefsRef.current.exactMatchOnly,
+        gender: prefsRef.current.gender,
+        matchPreference: prefsRef.current.matchPreference,
         mode,
       });
     },
@@ -747,6 +765,8 @@ export function useVibeGlobe({
       country: prefsRef.current.country,
       interests: prefsRef.current.interests,
       exactMatchOnly: prefsRef.current.exactMatchOnly,
+      gender: prefsRef.current.gender,
+      matchPreference: prefsRef.current.matchPreference,
       mode: activeModeRef.current,
     });
   }, [
@@ -774,6 +794,7 @@ export function useVibeGlobe({
     setSoloTestOfferVisible(false);
     setGlobalFallbackActive(false);
     setExactLockActive(false);
+    setGenderLockActive(false);
     setConnectionState('idle');
     setInRoom(false);
   }, [clearAutoRequeueTimer, clearDemoTimers, clearSearchTimer, stopLocalMedia, teardownPeerConnection]);
@@ -1039,6 +1060,7 @@ export function useVibeGlobe({
     searchSeconds,
     globalFallbackActive,
     exactLockActive,
+    genderLockActive,
     soloTestOfferVisible,
     isDemoMode,
     videoRevealed,

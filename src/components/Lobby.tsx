@@ -14,8 +14,14 @@ import {
   Crown,
   Clock,
 } from 'lucide-react';
-import { COUNTRIES, formatTrialCountdown, INTEREST_TAGS } from '../constants';
-import type { ChatMode, SubscriptionState, UserPreferences } from '../types';
+import {
+  COUNTRIES,
+  formatTrialCountdown,
+  GENDER_OPTIONS,
+  INTEREST_TAGS,
+  MATCH_PREFERENCE_OPTIONS,
+} from '../constants';
+import type { ChatMode, Gender, SubscriptionState, UserPreferences } from '../types';
 
 interface LobbyProps {
   preferences: UserPreferences;
@@ -60,6 +66,7 @@ export const Lobby: React.FC<LobbyProps> = ({
 }) => {
   const isPro = subscription.isSubscribed && subscription.tier === 'pro';
   const isMonthly = subscription.isSubscribed && subscription.tier === 'monthly';
+  const isPaidSubscriber = subscription.isSubscribed;
 
   const toggleInterest = (tag: string) => {
     const exists = preferences.interests.includes(tag);
@@ -307,6 +314,82 @@ export const Lobby: React.FC<LobbyProps> = ({
                     ))}
                   </select>
                 </label>
+              </div>
+
+              {/* Gender & Subscriber-Only Match Preference */}
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-medium text-slate-300">
+                    I am <span className="text-slate-500">(optional)</span>
+                  </span>
+                  <select
+                    value={preferences.gender}
+                    onChange={(e) => onChangePreferences({ gender: e.target.value as Gender })}
+                    className="w-full rounded-xl border border-[#1F2937] bg-[#0B0F19] px-3.5 py-2.5 text-sm text-white transition-colors focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  >
+                    {GENDER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-300">Match with</span>
+                    {!isPaidSubscriber && (
+                      <button
+                        type="button"
+                        onClick={onOpenPricing}
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-400 hover:text-emerald-300"
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        Subscribers
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex rounded-xl border border-[#1F2937] bg-[#0B0F19] p-1">
+                    {MATCH_PREFERENCE_OPTIONS.map((option) => {
+                      const lockedOption = !isPaidSubscriber && option.value !== 'any';
+                      const effectivePref = isPaidSubscriber ? preferences.matchPreference : 'any';
+                      const active = effectivePref === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => {
+                            if (lockedOption) {
+                              onOpenPricing();
+                              return;
+                            }
+                            onChangePreferences({ matchPreference: option.value });
+                          }}
+                          className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : lockedOption
+                              ? 'text-slate-500 hover:text-emerald-300'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                          title={
+                            lockedOption
+                              ? 'Subscribe to Monthly (₹399) or Pro (₹499) to match by gender'
+                              : `Match with ${option.label}`
+                          }
+                        >
+                          {lockedOption && <Lock className="h-2.5 w-2.5 shrink-0" />}
+                          <span>{option.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!isPaidSubscriber && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Free users connect randomly. Subscribe to choose Men or Women.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Interest Tags */}
