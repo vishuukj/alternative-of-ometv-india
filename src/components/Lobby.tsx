@@ -21,7 +21,7 @@ import {
   INTEREST_TAGS,
   MATCH_PREFERENCE_OPTIONS,
 } from '../constants';
-import type { ChatMode, Gender, SubscriptionState, UserPreferences } from '../types';
+import type { ChatMode, Gender, LegalSection, SubscriptionState, UserPreferences } from '../types';
 
 interface LobbyProps {
   preferences: UserPreferences;
@@ -33,6 +33,7 @@ interface LobbyProps {
   subscription: SubscriptionState;
   onStartClick: (mode: ChatMode) => void;
   onOpenGuidelines: () => void;
+  onOpenLegalSection: (section: LegalSection) => void;
   authReady: boolean;
   userLabel: string | null;
   isGuestUser: boolean;
@@ -54,6 +55,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   subscription,
   onStartClick,
   onOpenGuidelines,
+  onOpenLegalSection,
   authReady,
   userLabel,
   isGuestUser,
@@ -628,8 +630,41 @@ export const Lobby: React.FC<LobbyProps> = ({
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-[#1F2937]/80 py-5 text-center text-xs text-slate-500">
-        VibeGlobe · Meet the World. Anytime. Anywhere.
+      <footer className="relative z-10 border-t border-[#1F2937]/80 bg-[#0B0F19]/75 py-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-400 sm:flex-row sm:px-8">
+          <div className="text-center sm:text-left">
+            <span className="font-display font-semibold text-white">VibeGlobe</span>
+            <span className="mx-2 text-slate-600">·</span>
+            <span className="text-slate-500">Meet the World. Anytime. Anywhere.</span>
+          </div>
+
+          <nav
+            aria-label="Legal and support links"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
+          >
+            {(
+              [
+                { id: 'rules', label: 'Rules' },
+                { id: 'terms', label: 'Terms' },
+                { id: 'privacy', label: 'Privacy' },
+                { id: 'refund', label: 'Refund' },
+                { id: 'contacts', label: 'Contacts' },
+              ] as Array<{ id: LegalSection; label: string }>
+            ).map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenLegalSection(item.id);
+                }}
+                className="font-medium text-slate-400 transition-colors hover:text-white"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </footer>
     </div>
   );

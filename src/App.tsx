@@ -10,6 +10,7 @@ import { AccountModal } from './components/AccountModal';
 import { AuthModal } from './components/AuthModal';
 import { ChatRoom } from './components/ChatRoom';
 import { GuidelinesModal } from './components/GuidelinesModal';
+import { LegalModal } from './components/LegalModal';
 import { Lobby } from './components/Lobby';
 import { MediaCheckModal } from './components/MediaCheckModal';
 import { PricingModal } from './components/PricingModal';
@@ -31,11 +32,14 @@ import type {
   BlockedUserRecord,
   ChatMode,
   FavoritePartnerRecord,
+  LegalSection,
   PaidPlanId,
   ReportReason,
   SubscriptionState,
   UserPreferences,
 } from './types';
+
+const LEGAL_SECTIONS: LegalSection[] = ['rules', 'terms', 'privacy', 'refund', 'contacts'];
 
 const PREFS_STORAGE_KEY = 'vibeglobe_preferences_v1';
 const TERMS_STORAGE_KEY = 'vibeglobe_guidelines_accepted_v1';
@@ -112,6 +116,8 @@ export default function App() {
   const [guidelinesAccepted, setGuidelinesAccepted] = useState<boolean>(loadGuidelinesAccepted);
   const [mediaModalOpen, setMediaModalOpen] = useState(false);
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalSection>('rules');
   const [reportOpen, setReportOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -130,6 +136,40 @@ export default function App() {
   const profileLoadedForUidRef = useRef<string | null>(null);
   const saveDebounceRef = useRef<number | null>(null);
   preferencesRef.current = preferences;
+
+  const openLegalSection = useCallback((section: LegalSection) => {
+    setLegalTab(section);
+    setLegalOpen(true);
+    try {
+      window.history.replaceState(null, '', `#${section}`);
+    } catch {
+      // Ignore history errors
+    }
+  }, []);
+
+  const closeLegalModal = useCallback(() => {
+    setLegalOpen(false);
+    try {
+      if (LEGAL_SECTIONS.includes(window.location.hash.slice(1) as LegalSection)) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      // Ignore history errors
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.slice(1).toLowerCase() as LegalSection;
+      if (LEGAL_SECTIONS.includes(hash)) {
+        setLegalTab(hash);
+        setLegalOpen(true);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
 
   const showToast = useCallback((message: string, variant: 'info' | 'success' | 'error' = 'info') => {
     const id = Date.now();
@@ -536,6 +576,7 @@ export default function App() {
           disableShortcuts={
             reportOpen ||
             guidelinesOpen ||
+            legalOpen ||
             mediaModalOpen ||
             authModalOpen ||
             accountModalOpen ||
@@ -554,6 +595,7 @@ export default function App() {
           subscription={subscription}
           onStartClick={handleStartClick}
           onOpenGuidelines={() => setGuidelinesOpen(true)}
+          onOpenLegalSection={openLegalSection}
           authReady={authReady}
           userLabel={userLabel}
           isGuestUser={Boolean(user?.isAnonymous)}
@@ -650,6 +692,14 @@ export default function App() {
         onClose={() => setGuidelinesOpen(false)}
         accepted={guidelinesAccepted}
         onAccept={() => handleToggleGuidelines(true)}
+      />
+
+      {/* Policies & Support Modal (Rules, Terms, Privacy, Refund, Contacts) */}
+      <LegalModal
+        open={legalOpen}
+        activeTab={legalTab}
+        onChangeTab={openLegalSection}
+        onClose={closeLegalModal}
       />
 
       {/* Report & Block Modal */}

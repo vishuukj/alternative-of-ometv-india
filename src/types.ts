@@ -15,6 +15,7 @@ export type SubscriptionStatus = 'trial' | 'active' | 'expired';
 export type VideoFilterId = 'none' | 'warm' | 'cool' | 'noir' | 'vivid' | 'soft';
 export type Gender = 'unspecified' | 'man' | 'woman' | 'other';
 export type MatchPreference = 'any' | 'man' | 'woman';
+export type LegalSection = 'rules' | 'terms' | 'privacy' | 'refund' | 'contacts';
 
 export interface SubscriptionState {
   tier: SubscriptionTier;
