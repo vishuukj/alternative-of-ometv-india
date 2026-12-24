@@ -1,0 +1,6 @@
+{
+  "name": "VibeGlobe",
+  "description": "Meet the World. Anytime. Anywhere. Real-time peer-to-peer random video and text chat.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

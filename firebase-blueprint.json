@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user matchmaking preferences saved per Firebase Auth UID (no email/PII stored). Billing fields are strictly read-only for clients.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Preferred display name shown to matched partners."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6,
+          "enum": [
+            "GLOBAL", "US", "IN", "GB", "CA", "DE", "FR", "JP", "KR", "BR",
+            "AU", "MX", "ES", "IT", "NL", "SE", "SG", "PH", "NG", "AR"
+          ],
+          "description": "Preferred country/region code for matchmaking."
+        },
+        "interests": {
+          "type": "array",
+          "description": "Up to 6 interest tags used for prioritized matchmaking."
+        },
+        "safeMode": {
+          "type": "boolean",
+          "description": "Whether Safe Mode video blur protection starts enabled."
+        },
+        "autoRequeue": {
+          "type": "boolean",
+          "description": "Whether to auto-requeue after a partner disconnects."
+        },
+        "exactMatchOnly": {
+          "type": "boolean",
+          "description": "Pro-only preference to skip forced global fallback and match strictly by country and interests."
+        },
+        "videoFilter": {
+          "type": "string",
+          "enum": ["none", "warm", "cool", "noir", "vivid", "soft"],
+          "description": "Custom local video filter preference."
+        },
+        "isSubscribed": {
+          "type": "boolean",
+          "description": "Server-managed subscription flag. Read-only for clients."
+        },
+        "subscriptionTier": {
+          "type": "string",
+          "enum": ["free", "monthly", "pro"],
+          "description": "Server-managed plan tier. Read-only for clients."
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["trial", "active", "expired"],
+          "description": "Server-managed subscription status. Read-only for clients."
+        },
+        "subscriptionExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-managed subscription expiration timestamp. Read-only for clients."
+        },
+        "freeSecondsUsed": {
+          "type": "number",
+          "description": "Server-managed cumulative free trial usage in seconds (0..600+). Read-only for clients."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "country", "interests", "safeMode", "autoRequeue", "createdAt", "updatedAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Private entry representing a user ID blocked by the owner after a report or block action.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID who blocked this target."
+        },
+        "blockedUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target user ID (Firebase UID or session ID) that must not be matched again."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Partner display name at the time of blocking."
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["inappropriate", "spam", "abuse", "other"],
+          "description": "Moderation reason selected when reporting and blocking."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Optional short moderation note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerUid", "blockedUserId", "displayName", "reason", "note", "createdAt"]
+    },
+    "FavoritePartner": {
+      "title": "FavoritePartner",
+      "description": "Saved recent chat partner for Pro users to reconnect later.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Saved partner Firebase UID or session ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Partner display name."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 6,
+          "description": "Partner country code."
+        },
+        "isPro": {
+          "type": "boolean",
+          "description": "Whether the saved partner had a verified Pro badge."
+        },
+        "sharedInterests": {
+          "type": "array",
+          "description": "Shared interests observed during the session (max 6)."
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["ownerUid", "partnerId", "displayName", "country", "isPro", "sharedInterests", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document holding matchmaking preferences; billing fields are read-only for clients."
+    },
+    "/users/{userId}/blockedUsers/{blockedUserId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Owner-only subcollection of blocked user IDs persisted across sessions and devices."
+    },
+    "/users/{userId}/favorites/{partnerId}": {
+      "schema": { "$ref": "#/entities/FavoritePartner" },
+      "description": "Owner-only subcollection of saved recent chat partners for Pro users."
+    }
+  }
+}
